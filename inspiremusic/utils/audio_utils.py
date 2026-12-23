@@ -203,10 +203,10 @@ def detect_silence(audio, sample_rate, threshold=0.05, min_silence_duration=1):
     Returns:
         int: The timestamp (in samples) where the silence starts.
     """
-    # Convert the audio to a numpy array for easier manipulation
-    audio_np = audio.numpy().flatten()
-    # Calculate the energy of the signal
-    energy = np.abs(audio_np)
+    # The sample axis is last. A frame is silent only if all channels are quiet.
+    energy = np.abs(audio.numpy())
+    if energy.ndim == 2:
+        energy = energy.max(axis=0)
     # Find the indices where the energy is below the threshold
     silent_indices = np.where(energy < threshold)[0]
     # Find the start and end of contiguous silent regions
@@ -218,7 +218,7 @@ def detect_silence(audio, sample_rate, threshold=0.05, min_silence_duration=1):
             return region[0]
     
     # If no silence is found, return the length of the audio
-    return len(audio_np)
+    return len(energy)
 
 def trim_audio(waveform, sample_rate=24000, threshold=0.05, min_silence_duration=1, minimum_silence_start_sample=24000):
     """
@@ -232,14 +232,8 @@ def trim_audio(waveform, sample_rate=24000, threshold=0.05, min_silence_duration
     """
     # Detect the first occurrence of silence
     silence_start_sample = detect_silence(waveform, sample_rate, threshold, min_silence_duration)
-    if silence_start_sample > minimum_silence_start_sample :
-        trimmed_waveform = waveform[:silence_start_sample]
-    else:
-        trimmed_waveform = waveform[:minimum_silence_start_sample]
-    if isinstance(trimmed_waveform, torch.Tensor):
-        return trimmed_waveform
-    else:
-        return trimmed_waveform.unsqueeze()
+    end = max(silence_start_sample, minimum_silence_start_sample)
+    return waveform[..., :end]
 
 def normalize_loudness(wav: torch.Tensor, sample_rate: int, loudness_headroom_db: float = 14,
                        loudness_compressor: bool = False, energy_floor: float = 2e-3):
