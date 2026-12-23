@@ -141,6 +141,9 @@ def fade_out(audio: torch.Tensor, sample_rate: int,
     torch.Tensor: The audio with the fade-out effect applied.
     """
     fade_samples = int(fade_duration * sample_rate)
+    if fade_samples == 0:
+        # A -0: slice would select the entire waveform for an empty envelope.
+        return audio.clone()
 
     if fade_samples > audio.shape[1]:
         fade_samples = audio.shape[
